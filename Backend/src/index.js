@@ -8,7 +8,7 @@ import fs from "fs";
 import path from "path";
 
 import { clerkMiddleware } from "@clerk/express";
-const app = express();
+
 import User from "./models/user.model.js";
 import { connectDB } from "./lib/db.js";
 import job from "./lib/cron.js";
@@ -16,7 +16,7 @@ import job from "./lib/cron.js";
 import clerkWebhook from "./webhooks/clerk.webhook.js";
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
-// import { app, server } from "./lib/socket.js";
+import { app, server } from "./lib/socket.js";
 
 
 const PORT = process.env.PORT;
@@ -48,8 +48,9 @@ if (fs.existsSync(publicDir)) {
   });
 }
 
-const server = app .listen(PORT, () => {
-  connectDB();
+server.listen(PORT, async () => {
+  console.log(`Server is running on port ${PORT}`);
+  await connectDB();  
  
 
   if (process.env.NODE_ENV === "production") job.start();
