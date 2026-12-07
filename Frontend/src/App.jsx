@@ -2,13 +2,12 @@
 import { Show, SignInButton, SignUpButton, UserButton } from '@clerk/react'
 
 
-import './App.css'
 
 function App() {
   return (
     <div>
      
-       <h1 >my app</h1>
+       <h1  className='text-4xl text-red bg-amber-600'>my app</h1>
        <header>
         <Show when="signed-out">
           <SignInButton />
