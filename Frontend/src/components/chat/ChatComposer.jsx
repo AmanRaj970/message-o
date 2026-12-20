@@ -1,3 +1,4 @@
+import { demo } from "../../lib/axios";
 import { Button, TextArea } from "@heroui/react";
 import { ImageIcon, LoaderIcon, SendHorizontalIcon } from "lucide-react";
 import { useRef } from "react";
@@ -69,7 +70,8 @@ export function ChatComposer() {
         <Button
           variant="ghost"
           isIconOnly
-          isDisabled={isSendingMedia}
+          aria-label={demo ? "Uploads unavailable in demo" : "Attach media"}
+          isDisabled={demo || isSendingMedia}
           className="size-9 shrink-0 touch-manipulation self-end text-accent"
           onPress={() => mediaInputRef.current?.click()}
         >
@@ -78,12 +80,14 @@ export function ChatComposer() {
         <TextArea
           fullWidth
           variant="secondary"
-          placeholder="iMessage"
+          aria-label="Message"
+          maxLength={5000}
+          placeholder="Message"
           rows={1}
           value={composerText}
           onChange={handleComposerTextChange}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (!event.nativeEvent.isComposing && event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               handleSend();
             }
@@ -91,7 +95,7 @@ export function ChatComposer() {
           className="flex-1 rounded-full"
         />
 
-        <Button variant="primary" isIconOnly isDisabled={!composerText.trim()} onPress={handleSend}>
+        <Button aria-label="Send message" variant="primary" isIconOnly isDisabled={!composerText.trim()} onPress={handleSend}>
           <SendHorizontalIcon className="size-5" />
         </Button>
       </div>

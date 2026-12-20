@@ -5,13 +5,18 @@ import { axiosInstance } from "../lib/axios";
 import { useAuthStore } from "./useAuthStore";
 import toast from "react-hot-toast";
 
+function mergeMessages(history, incoming) {
+  const byId = new Map([...history, ...incoming].map(message => [message._id, message]));
+  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
 export const useChatStore = create(
   persist(
     (set, get) => ({
       users: [],
       conversations: [],
       messages: [],
-      selectedUser: null,
+      isSendingText: false,
       isConversationsLoading: false,
       isUsersLoading: false,
       isMessagesLoading: false,
@@ -26,15 +31,9 @@ export const useChatStore = create(
         set({ isUsersLoading: true });
         try {
           const res = await axiosInstance.get("/messages/users");
-          set((state) => ({
-            users: res.data,
-            selectedUser:
-              state.selectedUser && res.data.some((user) => user._id === state.selectedUser._id)
-                ? state.selectedUser
-                : null,
-          }));
+          set({ users: res.data });
         } catch (error) {
-          console.log("Error in get Users", error.message);
+          if (error.code !== "ERR_CANCELED") toast.error("Could not load people");
         } finally {
           set({ isUsersLoading: false });
         }
@@ -46,7 +45,7 @@ export const useChatStore = create(
           const res = await axiosInstance.get("/messages/conversations");
           set({ conversations: res.data });
         } catch (error) {
-          console.log("Error in getConversations", error.message);
+          if (error.code !== "ERR_CANCELED") toast.error("Could not load chats");
         } finally {
           set({ isConversationsLoading: false });
         }
@@ -57,62 +56,47 @@ export const useChatStore = create(
         set({ isMessagesLoading: true });
         try {
           const res = await axiosInstance.get(`/messages/${userId}`);
-          set({ messages: res.data });
+          if (get().activeConversationId === userId) set(state => ({ messages: mergeMessages(res.data, state.messages) }));
         } catch (error) {
-          toast.error(error.response?.data?.message || "Failed to load messages");
+          if (error.code !== "ERR_CANCELED") toast.error(error.response?.data?.message || "Failed to load messages");
         } finally {
-          set({ isMessagesLoading: false });
+          if (get().activeConversationId === userId) set({ isMessagesLoading: false });
         }
       },
 
       sendMessage: async (messageData) => {
-        const { selectedUser, messages } = get();
-        if (!selectedUser) return false;
-
+        const id = get().activeConversationId;
+        if (!id) return false;
         try {
-          const res = await axiosInstance.post(`/messages/send/${selectedUser._id}`, messageData);
-          set({ messages: [...messages, res.data], composerText: "" });
+          const { data } = await axiosInstance.post(`/messages/send/${id}`, messageData);
+          if (get().activeConversationId === id) {
+            set(state => ({ messages: mergeMessages(state.messages, [data]) }));
+          }
           get().getConversations();
           return true;
         } catch (error) {
-          toast.error(error.response?.data?.message || "Failed to send message");
+          if (error.code !== "ERR_CANCELED") toast.error(error.response?.data?.message || "Failed to send message");
           return false;
         }
       },
 
-      subscribeToMessages: (userId) => {
-        if (!userId) return;
-
+      subscribeToMessages: () => {
         const socket = useAuthStore.getState().socket;
-        if (!socket) return;
-
-        socket.off("newMessage");
-        socket.on("newMessage", (newMessage) => {
-          // if im not the receiver don't do anything just return
-          if (String(newMessage.senderId) !== String(userId)) return;
-
-          set({ messages: [...get().messages, newMessage] });
-
+        const receive = (message) => {
+          const me = useAuthStore.getState().authUser._id;
+          const peer = message.senderId === me ? message.receiverId : message.senderId;
+          if (peer === get().activeConversationId) {
+            set(state => ({ messages: mergeMessages(state.messages, [message]) }));
+          }
           get().getConversations();
-        });
+        };
+        socket.on("newMessage", receive);
+        return () => socket.off("newMessage", receive);
       },
-
-      unsubscribeFromMessages: () => {
-        const socket = useAuthStore.getState().socket;
-        socket?.off("newMessage");
-      },
-
-      setSelectedUser: (selectedUser) => set({ selectedUser }),
 
       setActiveConversationId: (activeConversationId) => {
-        set((state) => ({
-          activeConversationId,
-          selectedUser:
-            state.users.find((user) => user._id === activeConversationId) ||
-            state.conversations.find((user) => user._id === activeConversationId) ||
-            null,
-          messages: activeConversationId ? state.messages : [],
-        }));
+        if (get().activeConversationId === activeConversationId) return;
+        set({ activeConversationId, messages: [], composerText: "", isMessagesLoading: !!activeConversationId });
       },
 
       setSearchQuery: (searchQuery) => set({ searchQuery }),
@@ -124,7 +108,18 @@ export const useChatStore = create(
         const messageText = get().composerText.trim();
         if (!conversationId || !messageText) return false;
 
-        return get().sendMessage({ text: messageText });
+        if (get().isSendingText) return false;
+        const draft = get().composerText;
+        set({ isSendingText: true });
+        try {
+          const sent = await get().sendMessage({ text: messageText });
+          if (sent && get().activeConversationId === conversationId && get().composerText === draft) {
+            set({ composerText: "" });
+          }
+          return sent;
+        } finally {
+          set({ isSendingText: false });
+        }
       },
 
       sendMediaMessage: async ({ conversationId, file }) => {

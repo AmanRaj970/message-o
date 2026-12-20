@@ -6,13 +6,16 @@
   "scripts": {
     "build": "shx rm -rf dist && shx cp -R src dist",
     "start": "node src/index.js",
-    "dev": "nodemon src/index.js"
+    "dev": "nodemon src/index.js",
+    "demo": "node demo.js",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@clerk/backend": "^3.33.0",
     "@clerk/express": "^2.1.98",
     "@imagekit/nodejs": "^7.15.0",
     "cors": "^2.8.6",
@@ -25,6 +28,7 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "shx": "^0.4.0"
+    "shx": "^0.4.0",
+    "socket.io-client": "^4.8.4"
   }
 }

@@ -1,36 +1,32 @@
-import express from "express";
 import { Server } from "socket.io";
-import http from "http";
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: process.env.FRONTEND_URL
-  }
-} );
-
-const userSocketmap={}
-
-function getReciverSocketId(receiverId) {
-  return userSocketmap[receiverId];
-}
-
-
-
-io.on("connection", (socket) => {
-  const userId = socket.handshake.query.userId;
-  if (userId) {
-    userSocketmap[userId] = socket.id;
-  }
-  io.emit("getOnlineUsers", Object.keys(userSocketmap));
-
-  socket.on("disconnect", () => {
-    if (userId) {
-      delete userSocketmap[userId];
-    }
-    io.emit("getOnlineUsers", Object.keys(userSocketmap));
+export function attachChat(server, authenticate) {
+  const io = new Server(server, {
+    cors: { origin: process.env.FRONTEND_URL || "http://localhost:5173" },
   });
-});
+  const online = new Set();
 
-export { app, server, io, getReciverSocketId };
+  io.use(async (socket, next) => {
+    try {
+      const user = await authenticate(socket.handshake.auth.token);
+      if (!user) return next(new Error("Unauthorized"));
+      socket.data.userId = String(user._id);
+      next();
+    } catch {
+      next(new Error("Unauthorized"));
+    }
+  });
+
+  io.on("connection", (socket) => {
+    const id = socket.data.userId;
+    socket.join(id);
+    online.add(id);
+    io.emit("getOnlineUsers", [...online]);
+    socket.on("disconnect", () => {
+      if (io.sockets.adapter.rooms.has(id)) return;
+      online.delete(id);
+      io.emit("getOnlineUsers", [...online]);
+    });
+  });
+  return io;
+}

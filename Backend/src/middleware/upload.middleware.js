@@ -10,7 +10,7 @@ export const upload = multer({
     const isVideo = file.mimetype.startsWith("video/");
 
     if (!isImage && !isVideo) {
-      cb(new Error("Only image and video uploads are allowed"));
+      cb(Object.assign(new Error("Only image and video uploads are allowed"), { code: "INVALID_MEDIA" }));
       return;
     }
 
