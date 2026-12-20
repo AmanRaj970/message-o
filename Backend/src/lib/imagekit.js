@@ -1,8 +1,5 @@
 import ImageKit, { toFile } from "@imagekit/nodejs";
-import dotenv from "dotenv";
-dotenv.config();
 
-const imagekit = new ImageKit({ privateKey: process.env.IMAGEKIT_PRIVATE_KEY });
 
 function hasImageKitConfig() {
   return Boolean(process.env.IMAGEKIT_PRIVATE_KEY);
@@ -21,6 +18,7 @@ function createFileName(originalName = "upload") {
  * @see https://imagekit.io/docs/api-reference/upload-file/upload-file
  */
 async function uploadChatMedia(file) {
+  const imagekit = new ImageKit({ privateKey: process.env.IMAGEKIT_PRIVATE_KEY });
   const fileName = createFileName(file.originalname);
 
   const result = await imagekit.files.upload({

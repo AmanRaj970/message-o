@@ -2,6 +2,7 @@ import { getInitials, useSelectedConversation } from "../../hooks/useSelectedCon
 import { useAuthStore } from "../../store/useAuthStore";
 import { useChatStore } from "../../store/useChatStore";
 import { APP_NAME, AppLogo } from "../AppLogo";
+import { demo, account } from "../../lib/axios";
 import { UserButton } from "@clerk/react";
 
 import { SearchField, Tabs } from "@heroui/react";
@@ -28,7 +29,7 @@ function mapUserForList(user, onlineUsers) {
 function ChatSidebar() {
   const conversations = useChatStore((state) => state.conversations);
 
-  console.log(conversations);
+
   const users = useChatStore((state) => state.users);
 
   const searchQuery = useChatStore((state) => state.searchQuery);
@@ -70,13 +71,20 @@ function ChatSidebar() {
           <p className="flex-1 truncate text-lg font-bold tracking-tight sm:text-[22px]">
             {APP_NAME}
           </p>
-          <UserButton
+          {demo ? (
+            <select aria-label="Demo account" className="rounded-lg bg-surface p-1 text-xs" value={account}
+              onChange={event => { location.search = "?as=" + event.target.value; }}>
+              <option value="alex">Demo · Alex</option>
+              <option value="sam">Demo · Sam</option>
+              <option value="maya">Demo · Maya</option>
+            </select>
+          ) : <UserButton
             appearance={{
               elements: {
                 avatarBox: "size-8",
               },
             }}
-          />
+          />}
         </div>
       </div>
 
@@ -88,6 +96,7 @@ function ChatSidebar() {
       >
         <div className="shrink-0 border-b border-border px-3 pb-2 pt-2">
           <SearchField
+            aria-label="Search people"
             fullWidth
             variant="secondary"
             className="w-full"
@@ -103,7 +112,7 @@ function ChatSidebar() {
         </div>
 
         <Tabs.ListContainer className="shrink-0 border-b border-border px-2 pb-2 pt-1">
-          <Tabs.List className="w-full gap-0.5">
+          <Tabs.List aria-label="Contacts" className="w-full gap-0.5">
             <Tabs.Tab id="chats" className="flex-1 justify-center gap-1.5">
               <MessageSquareIcon className="size-3.5 opacity-80" aria-hidden />
               Chats
@@ -121,7 +130,7 @@ function ChatSidebar() {
         >
           {filteredConversations.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted">
-              No conversations match your search.
+              {normalizedSearchQuery ? "No conversations match your search." : "Choose someone in Users to start a chat."}
             </p>
           ) : (
             filteredConversations.map((conversation) => (

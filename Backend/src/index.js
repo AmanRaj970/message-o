@@ -1,8 +1,7 @@
 import express from "express";
 import cors from "cors";
 
-import dotenv from "dotenv";
-dotenv.config();
+import "dotenv/config";
 
 import fs from "fs";
 import path from "path";
@@ -16,11 +15,28 @@ import job from "./lib/cron.js";
 import clerkWebhook from "./webhooks/clerk.webhook.js";
 import authRoutes from "./routes/auth.route.js";
 import messageRoutes from "./routes/message.route.js";
-import { app, server } from "./lib/socket.js";
+import { createServer } from "node:http";
+import { verifyToken } from "@clerk/backend";
+import { protectRoute } from "./middleware/auth.middleware.js";
+import { attachChat } from "./lib/socket.js";
+import { mongoChats } from "./lib/mongoChats.js";
 
 
-const PORT = process.env.PORT;
-const FRONTEND_URL = process.env.FRONTEND_URL;
+const PORT = process.env.PORT || 3000;
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
+const app = express();
+const server = createServer(app);
+app.locals.chats = mongoChats;
+app.locals.enableUploads = true;
+app.locals.io = attachChat(server, async (token) => {
+  if (!token) return null;
+  const claims = await verifyToken(token, {
+    secretKey: process.env.CLERK_SECRET_KEY,
+    authorizedParties: [new URL(FRONTEND_URL).origin],
+  });
+  if (!claims.sid || !claims.sub) return null;
+  return User.findOne({ clerkId: claims.sub });
+});
 
 const publicDir = path.join(process.cwd(), "public");
 
@@ -29,14 +45,15 @@ app.use("/api/webhooks/clerk", express.raw({ type: "application/json" }), clerkW
 
 app.use(express.json());
 app.use(cors({ origin: FRONTEND_URL, credentials: true }));
-app.use(clerkMiddleware());
+
 
 app.get("/health", (req, res) => {
   res.status(200).json({ ok: true });
 });
 
+app.use("/api", clerkMiddleware({ authorizedParties: [new URL(FRONTEND_URL).origin] }));
 app.use("/api/auth", authRoutes);
-app.use("/api/messages", messageRoutes);
+app.use("/api/messages", protectRoute, messageRoutes);
 
 // if the public directory exists, serve the static files
 // this is for the production build
@@ -48,10 +65,8 @@ if (fs.existsSync(publicDir)) {
   });
 }
 
-server.listen(PORT, async () => {
-  console.log(`Server is running on port ${PORT}`);
-  await connectDB();  
- 
-
+await connectDB();
+server.listen(PORT, () => {
+  console.log("Server is running on port", PORT);
   if (process.env.NODE_ENV === "production") job.start();
 });

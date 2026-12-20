@@ -1,6 +1,8 @@
 import axios from "axios";
 
+export const demo = import.meta.env.DEV && import.meta.env.MODE === "demo";
+export const account = new URLSearchParams(location.search).get("as") || "alex";
 export const axiosInstance = axios.create({
-  baseURL: import.meta.env.MODE === "development" ? "http://localhost:3000/api" : "/api",
-  withCredentials: true,
+  baseURL: "/api",
+  headers: demo ? { "X-Demo-Account": account } : {},
 });
