@@ -19,8 +19,6 @@
 - 🖌️ 13 Custom Wallpapers
 - 🌈 11 Beautiful Themes
 - ⌨️ Optional Keyboard Sound Effects
-- 🔌 Build Your Own WebSocket Server
-- 🚫 No Firebase or Supabase Required
 - 📤 Media Uploads & Optimization with ImageKit
 
 ---
